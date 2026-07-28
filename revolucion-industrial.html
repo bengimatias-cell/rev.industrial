@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>La Revolución Industrial | Principios de la Administración</title>
+<meta name="description" content="Línea de tiempo interactiva sobre la Revolución Industrial — Brandon Lacayo">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Oswald:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18",
+    "react/jsx-runtime": "https://esm.sh/react@18/jsx-runtime",
+    "react-dom": "https://esm.sh/react-dom@18",
+    "react-dom/client": "https://esm.sh/react-dom@18/client",
+    "framer-motion": "https://esm.sh/framer-motion@11?external=react,react-dom",
+    "lucide-react": "https://esm.sh/lucide-react@0.383.0?external=react,react-dom"
+  }
+}
+</script>
+
+<style>
+:root{
+  --void:#0a0c10;
+  --charcoal:#14181f;
+  --copper:#b8733a;
+  --bronze:#8c6239;
+  --gold:#d8a44c;
+  --ember:#ff7a29;
+  --ember-soft:#ff9d5c;
+  --electric:#4fd1e0;
+  --electric-soft:#8fe8f0;
+  --steel:#7c8a9a;
+  --paper:#e9e4d8;
+  --paper-dim:#a9a49a;
+}
+*{box-sizing:border-box; scrollbar-width:thin; scrollbar-color:var(--bronze) var(--void);}
+html{scroll-behavior:smooth; background:var(--void);}
+body{margin:0; background:var(--void); color:var(--paper); font-family:'Rajdhani',sans-serif; overflow-x:hidden;}
+h1,h2,h3,.display{font-family:'Oswald',sans-serif; letter-spacing:0.02em; text-transform:uppercase;}
+.mono{font-family:'Space Grotesk',monospace;}
+::selection{background:var(--ember); color:#0a0c10;}
+button{font-family:inherit;}
+
+.grain{position:fixed; inset:0; pointer-events:none; z-index:35; mix-blend-mode:overlay; opacity:.3;
+  background-image:radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 0); background-size:3px 3px;}
+.vignette{position:fixed; inset:0; pointer-events:none; z-index:34;
+  background:radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.55) 100%);}
+
+.hero-gradient-text{background:linear-gradient(180deg,#f4ede0 10%, var(--paper) 55%, var(--copper) 150%); -webkit-background-clip:text; background-clip:text; color:transparent;}
+
+@keyframes gearSpin{to{transform:rotate(360deg);}}
+@keyframes gearSpinRev{to{transform:rotate(-360deg);}}
+.gear-slow{animation:gearSpin 26s linear infinite;}
+.gear-slow-rev{animation:gearSpinRev 20s linear infinite;}
+.gear-fast{animation:gearSpin 6s linear infinite;}
+
+@keyframes smokeRise{0%{transform:translate(0,0) scale(.4); opacity:0;} 15%{opacity:.55;} 100%{transform:translate(26px,-220px) scale(2.6); opacity:0;}}
+@keyframes floatUp{0%{transform:translateY(0); opacity:0;} 10%{opacity:.7;} 100%{transform:translateY(-140px); opacity:0;}}
+
+.grid-lines{background-image:linear-gradient(rgba(184,115,58,.15) 1px, transparent 1px), linear-gradient(90deg, rgba(184,115,58,.15) 1px, transparent 1px); background-size:60px 60px; -webkit-mask-image:radial-gradient(ellipse at center, black 10%, transparent 70%); mask-image:radial-gradient(ellipse at center, black 10%, transparent 70%);}
+
+.node-glow{filter:drop-shadow(0 0 0 transparent);}
+
+.text-shadow-glow{text-shadow:0 0 40px rgba(255,122,41,.2);}
+
+#root{position:relative; z-index:1;}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+<div class="vignette"></div>
+<div id="root"></div>
+
+<script>
+  // Red de seguridad: si React/Framer Motion no cargan (p. ej. sin internet), avisar en vez de dejar la página en blanco.
+  setTimeout(function () {
+    var root = document.getElementById('root');
+    if (root && root.children.length === 0) {
+      root.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:2rem;color:#e9e4d8;font-family:sans-serif;">' +
+        '<div><h1 style="color:#d8a44c;font-size:1.4rem;">No se pudieron cargar los recursos</h1>' +
+        '<p style="color:#a9a49a;max-width:420px;margin:0.8rem auto 0;">Esta página necesita conexión a internet para cargar React, Framer Motion e íconos desde su CDN. Verifica tu conexión y recarga la página.</p></div></div>';
+    }
+  }, 7000);
+</script>
+
+<script type="text/babel" data-type="module" data-presets="react">
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import { motion, AnimatePresence, useScroll, useTransform, useMotionValue, useSpring } from "framer-motion";
+import {
+  Flame, Factory, TrainFront, Wind, Zap, Phone, Car, Cog, Layers,
+  ClipboardList, GitBranch, Users, BarChart3, X, ArrowDown, ChevronDown,
+  Briefcase, Settings
+} from "lucide-react";
+
+const cx = (...a) => a.filter(Boolean).join(" ");
+
+/* ================= GEAR SVG ================= */
+function Gear({ className = "", fill = "#8c6239", size = 100, style }) {
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} className={className} style={style}>
+      <path fill={fill} d="M50 15a5 5 0 015 5v5.6a29.9 29.9 0 018 4.6l4.8-2.8a5 5 0 016.8 1.8l5 8.7a5 5 0 01-1.8 6.8l-4.9 2.8a30 30 0 010 9.2l4.9 2.8a5 5 0 011.8 6.8l-5 8.7a5 5 0 01-6.8 1.8l-4.8-2.8a29.9 29.9 0 01-8 4.6V85a5 5 0 01-5 5h-10a5 5 0 01-5-5v-5.6a29.9 29.9 0 01-8-4.6l-4.8 2.8a5 5 0 01-6.8-1.8l-5-8.7a5 5 0 011.8-6.8l4.9-2.8a30 30 0 010-9.2l-4.9-2.8a5 5 0 01-1.8-6.8l5-8.7a5 5 0 016.8-1.8l4.8 2.8a29.9 29.9 0 018-4.6V20a5 5 0 015-5z"/>
+      <circle cx="50" cy="50" r="14" fill="#05070a" />
+    </svg>
+  );
+}
+
+/* ================= DATA ================= */
+const EVENTS = [
+  { era: 1, year: "1764", title: "Máquina de hilar Spinning Jenny", Icon: Wind,
+    body: "Inventada por James Hargreaves. Permitió producir varios hilos al mismo tiempo y aumentó considerablemente la producción textil." },
+  { era: 1, year: "1769", title: "Máquina de vapor mejorada", Icon: Flame,
+    body: "James Watt mejoró la máquina de vapor, permitiendo su utilización en fábricas, minas y sistemas de transporte." },
+  { era: 1, year: "Finales s. XVIII", title: "Nacimiento del sistema fabril", Icon: Factory,
+    body: "La producción comenzó a concentrarse en fábricas, reemplazando progresivamente el trabajo artesanal realizado en pequeños talleres." },
+  { era: 1, year: "1804", title: "Primera locomotora de vapor", Icon: TrainFront,
+    body: "La aplicación del vapor al transporte impulsó el desarrollo del ferrocarril y facilitó el traslado de personas y mercancías." },
+];
+const EVENTS2 = [
+  { era: 2, year: "1856", title: "Producción moderna de acero", Icon: Layers,
+    body: "El proceso Bessemer permitió fabricar acero de forma más rápida y económica, impulsando la construcción de edificios, puentes, ferrocarriles y maquinaria." },
+  { era: 2, year: "Década 1870", title: "Expansión de la electricidad", Icon: Zap,
+    body: "La electricidad comenzó a utilizarse para la iluminación, la industria y el funcionamiento de nuevas tecnologías." },
+  { era: 2, year: "1876", title: "Invención del teléfono", Icon: Phone,
+    body: "Alexander Graham Bell desarrolló el teléfono, revolucionando la comunicación a larga distancia." },
+  { era: 2, year: "1886", title: "Automóvil con motor de combustión", Icon: Car,
+    body: "El desarrollo del automóvil impulsó nuevas formas de transporte y transformó la movilidad." },
+  { era: 2, year: "1908", title: "Producción en cadena", Icon: Cog,
+    body: "Henry Ford popularizó la producción en cadena, permitiendo fabricar productos de forma más rápida, eficiente y económica." },
+];
+
+/* ================= HOOKS ================= */
+function useIsDesktop() {
+  const [d, setD] = useState(typeof window !== "undefined" ? window.innerWidth >= 1024 : true);
+  useEffect(() => {
+    const onResize = () => setD(window.innerWidth >= 1024);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return d;
+}
+
+/* ================= CURSOR GLOW (ambient, whole page) ================= */
+function CursorGlow({ accent }) {
+  const mx = useMotionValue(-400);
+  const my = useMotionValue(-400);
+  const sx = useSpring(mx, { stiffness: 120, damping: 22, mass: 0.6 });
+  const sy = useSpring(my, { stiffness: 120, damping: 22, mass: 0.6 });
+
+  useEffect(() => {
+    const canHover = window.matchMedia && window.matchMedia("(hover:hover)").matches;
+    if (!canHover) return;
+    const onMove = (e) => { mx.set(e.clientX - 260); my.set(e.clientY - 260); };
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [mx, my]);
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ x: sx, y: sy, width: 520, height: 520, background: `radial-gradient(circle, ${accent}22, transparent 70%)` }}
+      className="fixed top-0 left-0 rounded-full pointer-events-none z-20 mix-blend-screen hidden md:block"
+    />
+  );
+}
+
+/* ================= REVEAL VARIANTS ================= */
+const fadeUp = {
+  hidden: { opacity: 0, y: 34 },
+  show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 60, damping: 15 } },
+};
+const stagger = (s = 0.12, d = 0) => ({
+  hidden: {},
+  show: { transition: { staggerChildren: s, delayChildren: d } },
+});
+
+function Reveal({ children, className, as = "div", variants = fadeUp, ...rest }) {
+  const Comp = motion[as] || motion.div;
+  return (
+    <Comp className={className} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.25 }} variants={variants} {...rest}>
+      {children}
+    </Comp>
+  );
+}
+
+/* ================= LOADER ================= */
+function Loader({ onDone }) {
+  const [pct, setPct] = useState(0);
+  const [exiting, setExiting] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setPct((p) => Math.min(100, p + Math.floor(Math.random() * 9) + 4)), 260);
+    const finish = setTimeout(() => setExiting(true), 3400);
+    const done = setTimeout(() => onDone(), 4200);
+    return () => { clearInterval(t); clearTimeout(finish); clearTimeout(done); };
+  }, [onDone]);
+
+  const chimneyX = [12, 24, 38, 68];
+  return (
+    <AnimatePresence>
+      {!exiting && (
+        <motion.div
+          key="loader"
+          initial={{ clipPath: "circle(150% at 50% 50%)" }}
+          animate={{ clipPath: "circle(150% at 50% 50%)" }}
+          exit={{ clipPath: "circle(0% at 50% 50%)" }}
+          transition={{ duration: 0.9, ease: [0.76, 0, 0.24, 1] }}
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden"
+        >
+          <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 30%, #10151c 0%, #05070a 75%)" }} />
+          <svg className="absolute bottom-0 left-0 w-full h-[38%] opacity-90" viewBox="0 0 1200 300" preserveAspectRatio="none">
+            <path d="M0,300 L0,180 L40,180 L40,120 L60,120 L60,180 L110,180 L110,60 L130,60 L130,20 L145,20 L145,60 L165,60 L165,180 L230,180 L230,140 L250,140 L250,90 L270,90 L270,140 L300,140 L300,180 L400,180 L400,100 L420,100 L420,40 L440,40 L440,100 L460,100 L460,180 L560,180 L560,150 L620,150 L620,180 L760,180 L760,70 L780,70 L780,30 L800,30 L800,70 L820,70 L820,180 L950,180 L950,120 L980,120 L980,180 L1200,180 L1200,300 Z" fill="#05070a" stroke="#1b2028" strokeWidth="1" />
+          </svg>
+
+          {chimneyX.map((x, i) => (
+            <div key={i} className="absolute rounded-full" style={{ left: x + "%", bottom: "34%", width: 26, height: 26,
+              background: "radial-gradient(circle, rgba(180,180,180,.35), rgba(120,120,120,0) 70%)", filter: "blur(2px)",
+              animation: `smokeRise ${4 + (i % 3)}s ease-in infinite`, animationDelay: (i * 0.7) + "s" }} />
+          ))}
+          {Array.from({ length: 20 }).map((_, i) => (
+            <div key={"p" + i} className="absolute rounded-full" style={{ left: Math.random() * 100 + "%", top: 40 + Math.random() * 50 + "%",
+              width: 3, height: 3, background: "#ff9d5c", opacity: 0.6,
+              animation: `floatUp ${3 + Math.random() * 3}s linear infinite`, animationDelay: Math.random() * 4 + "s" }} />
+          ))}
+
+          <Gear className="absolute gear-slow opacity-40" size={90} fill="#8c6239" style={{ top: "8%", left: "6%" }} />
+          <Gear className="absolute gear-slow-rev opacity-40" size={55} fill="#b8733a" style={{ bottom: "16%", right: "10%" }} />
+
+          <div className="relative z-10 text-center px-6">
+            <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
+              className="mono block text-[color:var(--copper)] tracking-[0.5em] text-xs mb-2">
+              PRINCIPIOS DE LA ADMINISTRACIÓN
+            </motion.span>
+            <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, type: "spring", stiffness: 80 }}
+              className="text-[clamp(1.8rem,6vw,3.4rem)] leading-none text-shadow-glow" style={{ color: "var(--paper)" }}>
+              REVOLUCIÓN<br />INDUSTRIAL
+            </motion.h1>
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.55 }}
+              className="italic mt-2" style={{ color: "var(--paper-dim)" }}>
+              Una transformación que cambió el mundo
+            </motion.p>
+
+            <div className="mx-auto mt-8 mb-3 w-[min(340px,70vw)] h-[6px] rounded-sm overflow-hidden" style={{ background: "#1b2028", border: "1px solid #2a3038" }}>
+              <motion.div className="h-full" style={{ background: "linear-gradient(90deg, var(--copper), var(--ember), var(--gold))", boxShadow: "0 0 12px rgba(255,122,41,.55)" }}
+                animate={{ width: pct + "%" }} transition={{ ease: "linear", duration: 0.25 }} />
+            </div>
+            <div className="mono text-xs tracking-[0.15em]" style={{ color: "var(--steel)" }}>CARGANDO SISTEMA · {pct}%</div>
+
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}
+              className="mt-6 text-sm leading-7" style={{ color: "var(--paper-dim)" }}>
+              Trabajo de: <b style={{ color: "var(--gold)" }}>Brandon Lacayo</b><br />
+              Maestro: <b style={{ color: "var(--gold)" }}>Lic. Hansel</b>
+            </motion.div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/* ================= ERA NAV DOTS ================= */
+function EraDots({ active, onJump, accent }) {
+  const items = [
+    ["hero", "Inicio"], ["era1", "Primera Revolución"], ["era2", "Segunda Revolución"],
+    ["impacto", "Administración"], ["conclusion", "Conclusión"],
+  ];
+  return (
+    <div className="hidden md:flex flex-col gap-2 fixed right-5 top-1/2 -translate-y-1/2 z-30">
+      {items.map(([id, label]) => (
+        <button key={id} onClick={() => onJump(id)} title={label}
+          className="w-[9px] h-[9px] rounded-full transition-all duration-300 border-none p-0"
+          style={{ background: active === id ? accent : "#3a4048",
+            boxShadow: active === id ? `0 0 10px ${accent}` : "none",
+            transform: active === id ? "scale(1.4)" : "scale(1)" }} />
+      ))}
+    </div>
+  );
+}
+
+/* ================= HERO ================= */
+function Hero({ onExplore, accent }) {
+  const mx = useMotionValue(0), my = useMotionValue(0);
+  const sx = useSpring(mx, { stiffness: 60, damping: 18 });
+  const sy = useSpring(my, { stiffness: 60, damping: 18 });
+  const g1x = useTransform(sx, (v) => v * 24), g1y = useTransform(sy, (v) => v * 24);
+  const g2x = useTransform(sx, (v) => v * -34), g2y = useTransform(sy, (v) => v * -34);
+
+  const onMove = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    mx.set((e.clientX - r.left) / r.width - 0.5);
+    my.set((e.clientY - r.top) / r.height - 0.5);
+  };
+
+  const words = ["La", "Revolución", "Industrial"];
+
+  return (
+    <section id="hero" onMouseMove={onMove} className="relative min-h-screen flex flex-col items-center justify-center text-center px-6 overflow-hidden">
+      <div className="absolute inset-0 z-0" style={{ background: `radial-gradient(circle at 50% 25%, ${accent}22, transparent 55%), radial-gradient(circle at 20% 80%, rgba(79,209,224,.06), transparent 50%)` }} />
+      <div className="absolute inset-0 z-0 grid-lines opacity-25" />
+
+      <motion.div style={{ x: g1x, y: g1y, top: "10%", left: "4%" }} className="absolute opacity-20 gear-slow">
+        <Gear size={170} fill="#b8733a" />
+      </motion.div>
+      <motion.div style={{ x: g2x, y: g2y, bottom: "8%", right: "6%" }} className="absolute opacity-20 gear-slow-rev">
+        <Gear size={110} fill="#d8a44c" />
+      </motion.div>
+
+      <motion.div initial="hidden" animate="show" variants={stagger(0.18, 0.15)} className="relative z-10">
+        <motion.span variants={fadeUp} className="mono inline-block tracking-[0.5em] text-xs mb-4" style={{ color: "var(--copper)" }}>
+          1764 — 1914
+        </motion.span>
+
+        <h1 className="text-[clamp(2.4rem,7vw,5.2rem)] leading-none hero-gradient-text text-shadow-glow m-0">
+          {words.map((w, i) => (
+            <motion.span key={i} variants={fadeUp} className="inline-block mr-4">{w}</motion.span>
+          ))}
+        </h1>
+
+        <motion.p variants={fadeUp} className="max-w-xl mx-auto mt-6" style={{ color: "var(--paper-dim)", fontSize: "clamp(1rem,2vw,1.3rem)", fontWeight: 500 }}>
+          El nacimiento de la industria moderna y la transformación de la sociedad
+        </motion.p>
+
+        <motion.p variants={fadeUp} className="max-w-lg mx-auto mt-6 text-left text-sm leading-7 pl-4"
+          style={{ color: "#8a8b8f", borderLeft: "2px solid var(--copper)" }}>
+          La Revolución Industrial fue un periodo de grandes cambios tecnológicos, económicos y sociales que transformó la producción, el transporte, el trabajo y la forma de vida de las personas.
+        </motion.p>
+
+        <motion.button variants={fadeUp} onClick={onExplore}
+          whileHover={{ letterSpacing: "0.18em" }} whileTap={{ scale: 0.95 }}
+          className="relative mt-10 inline-flex items-center gap-2 px-8 py-3 uppercase text-sm overflow-hidden group"
+          style={{ fontFamily: "'Oswald',sans-serif", letterSpacing: "0.12em", border: "1px solid var(--copper)", color: "var(--paper)" }}>
+          <motion.span className="absolute inset-0 -z-10" initial={{ scaleX: 0 }} whileHover={{ scaleX: 1 }}
+            transition={{ duration: 0.45, ease: [0.16, 0.8, 0.3, 1] }}
+            style={{ transformOrigin: "left", background: "linear-gradient(90deg,var(--copper),var(--ember))" }} />
+          <span className="group-hover:text-[#12100c] transition-colors duration-300 relative z-10 flex items-center gap-2">
+            Explorar la línea del tiempo <ArrowDown size={16} />
+          </span>
+        </motion.button>
+      </motion.div>
+
+      <motion.div animate={{ y: [0, 8, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute bottom-8 left-1/2 -translate-x-1/2" style={{ color: "var(--steel)" }}>
+        <ChevronDown />
+      </motion.div>
+    </section>
+  );
+}
+
+/* ================= TIMELINE NODE ================= */
+function Node({ ev, onOpen, accent }) {
+  const ref = useRef(null);
+  return (
+    <motion.button
+      ref={ref}
+      onClick={(e) => {
+        const r = ref.current.getBoundingClientRect();
+        onOpen(ev, { x: r.left + r.width / 2 - window.innerWidth / 2, y: r.top + r.height / 2 - window.innerHeight / 2 });
+      }}
+      initial="rest" whileHover="hover" whileTap={{ scale: 0.94 }} animate="rest"
+      className="relative w-full text-center bg-transparent border-none cursor-pointer"
+    >
+      <motion.div
+        variants={{ rest: { scale: 1, boxShadow: "0 0 0px transparent", background: "var(--charcoal)", borderColor: "var(--copper)" },
+          hover: { scale: 1.4, boxShadow: `0 0 22px ${accent}`, background: accent, borderColor: accent } }}
+        transition={{ type: "spring", stiffness: 260, damping: 16 }}
+        className="w-5 h-5 rounded-full mx-auto border-2"
+      />
+      <motion.div variants={{ rest: { color: "var(--gold)" }, hover: { color: "var(--gold)" } }} className="mono text-sm mt-3 tracking-wide">
+        {ev.year}
+      </motion.div>
+      <motion.div variants={{ rest: { color: "var(--paper)" }, hover: { color: accent } }} className="text-base mt-1 leading-tight" style={{ fontFamily: "'Oswald',sans-serif" }}>
+        {ev.title}
+      </motion.div>
+      <motion.div variants={{ rest: { color: "var(--steel)", y: 0 }, hover: { color: accent, y: -3 } }} className="mt-2 flex justify-center">
+        <ev.Icon size={22} />
+      </motion.div>
+    </motion.button>
+  );
+}
+
+/* ================= TIMELINE TRACK (scroll-linked energy fill) ================= */
+function Timeline({ events, accent, onOpen }) {
+  const isDesktop = useIsDesktop();
+  const containerRef = useRef(null);
+  const { scrollYProgress } = useScroll({ target: containerRef, offset: ["start 85%", "end 40%"] });
+  const fill = useSpring(scrollYProgress, { stiffness: 90, damping: 22 });
+
+  return (
+    <div ref={containerRef} className="relative max-w-[1180px] mx-auto">
+      <div className={cx("relative", isDesktop ? "flex flex-row gap-0 overflow-x-auto py-12 px-2" : "flex flex-col gap-0 py-4")}>
+        {/* pipe base */}
+        <div className={cx("absolute z-0", isDesktop ? "top-1/2 left-0 right-0 h-[3px] -translate-y-1/2" : "top-0 bottom-0 left-[26px] w-[3px]")}
+          style={{ background: "linear-gradient(90deg, transparent, var(--bronze) 8%, #333 50%, var(--bronze) 92%, transparent)" }} />
+        {/* pipe energy fill, tied to scroll */}
+        <motion.div
+          className={cx("absolute z-0", isDesktop ? "top-1/2 left-0 h-[3px] -translate-y-1/2" : "top-0 left-[26px] w-[3px]")}
+          style={ isDesktop
+            ? { right: 0, scaleX: fill, transformOrigin: "left", background: `linear-gradient(90deg, ${accent}, var(--gold))`, boxShadow: `0 0 16px ${accent}` }
+            : { bottom: 0, scaleY: fill, transformOrigin: "top", background: `linear-gradient(180deg, ${accent}, var(--gold))`, boxShadow: `0 0 16px ${accent}` } }
+        />
+
+        {events.map((ev, i) => (
+          <div key={i} className={cx("relative z-10", isDesktop ? "flex-[0_0_240px] px-2" : "pl-[70px] pb-10 pt-2")}
+            style={isDesktop ? { paddingTop: i % 2 === 0 ? 0 : "2.6rem", paddingBottom: i % 2 === 0 ? "2.6rem" : 0 } : {}}>
+            <Node ev={ev} onOpen={onOpen} accent={accent} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ================= ERA SECTION ================= */
+function EraSection({ id, tag, TagIcon, title, range, desc, events, accent, changes, onOpen }) {
+  return (
+    <section id={id} className="py-24 md:py-32 px-6 md:px-12" style={{ "--accent": accent }}>
+      <Reveal className="max-w-2xl mx-auto text-center mb-14">
+        <span className="mono inline-flex items-center gap-2 text-xs tracking-[0.3em] px-4 py-1.5 rounded-full mb-5"
+          style={{ color: accent, border: `1px solid ${accent}55` }}>
+          <TagIcon size={14} /> {tag}
+        </span>
+        <h2 className="text-[clamp(2rem,5vw,3.6rem)] my-1">{title}</h2>
+        <p className="mono text-lg tracking-[0.15em]" style={{ color: "var(--gold)" }}>{range}</p>
+        <p className="mt-4 leading-8" style={{ color: "var(--paper-dim)" }}>{desc}</p>
+      </Reveal>
+
+      <Reveal>
+        <Timeline events={events} accent={accent} onOpen={onOpen} />
+      </Reveal>
+
+      <Reveal className="max-w-3xl mx-auto mt-14 relative overflow-hidden rounded-md p-8"
+        style={{ background: "rgba(255,255,255,.02)", border: "1px solid rgba(184,115,58,.25)" }}>
+        <div className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ background: `linear-gradient(180deg, var(--copper), ${accent})` }} />
+        <div className="mono text-xs tracking-[0.2em] mb-4" style={{ color: accent }}>PRINCIPALES CAMBIOS</div>
+        <motion.ul initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.3 }} variants={stagger(0.08)}
+          className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 list-none p-0 m-0">
+          {changes.map((c, i) => (
+            <motion.li key={i} variants={fadeUp} className="flex items-center gap-2 text-[0.95rem]" style={{ color: "var(--paper)" }}>
+              <span className="w-1.5 h-1.5 rotate-45 flex-shrink-0" style={{ background: accent }} /> {c}
+            </motion.li>
+          ))}
+        </motion.ul>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ================= SEAM TRANSITION ================= */
+function Seam() {
+  const ref = useRef(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 90%", "end 10%"] });
+  const height = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+  return (
+    <div ref={ref} className="relative h-56 overflow-hidden">
+      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--void) 0%, #0d1b2a 50%, var(--void) 100%)" }} />
+      <motion.div className="absolute left-1/2 top-0 w-[2px] -translate-x-1/2" style={{ height, background: "linear-gradient(180deg, var(--ember), var(--electric))", boxShadow: "0 0 20px var(--gold)" }} />
+    </div>
+  );
+}
+
+/* ================= MODAL ================= */
+function Modal({ event, origin, onClose }) {
+  return (
+    <AnimatePresence>
+      {event && (
+        <motion.div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-5"
+          style={{ background: "rgba(4,5,7,.75)", backdropFilter: "blur(6px)" }}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.5, x: origin?.x || 0, y: origin?.y || 0 }}
+            animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+            exit={{ opacity: 0, scale: 0.6, x: origin?.x || 0, y: origin?.y || 0 }}
+            transition={{ type: "spring", stiffness: 220, damping: 24 }}
+            className="relative max-w-[520px] w-full p-9 rounded-md"
+            style={{ background: "linear-gradient(160deg, var(--charcoal), #0d1015 90%)", border: "1px solid rgba(184,115,58,.35)", boxShadow: "0 0 60px rgba(0,0,0,.6), 0 0 40px rgba(255,122,41,.35)" }}
+          >
+            <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: "linear-gradient(90deg,var(--copper),var(--ember),var(--gold))" }} />
+            <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center transition-all hover:rotate-90"
+              style={{ border: "1px solid #2a3038", color: "var(--paper-dim)" }}>
+              <X size={16} />
+            </button>
+            <div className="w-[52px] h-[52px] rounded-full flex items-center justify-center mb-4" style={{ background: "rgba(255,122,41,.1)", border: "1px solid rgba(255,122,41,.3)", color: "var(--ember)" }}>
+              <event.Icon size={24} />
+            </div>
+            <div className="mono tracking-[0.15em]" style={{ color: "var(--gold)" }}>{event.year}</div>
+            <h3 className="text-2xl my-2">{event.title}</h3>
+            <p className="leading-8" style={{ color: "var(--paper-dim)" }}>{event.body}</p>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/* ================= TILT CARD (impacto en la administración) ================= */
+function TiltCard({ num, Icon, title, desc }) {
+  const ref = useRef(null);
+  const rx = useMotionValue(0), ry = useMotionValue(0);
+  const srx = useSpring(rx, { stiffness: 150, damping: 16 });
+  const sry = useSpring(ry, { stiffness: 150, damping: 16 });
+
+  const onMove = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    ry.set(px * 12); rx.set(-py * 12);
+  };
+  const onLeave = () => { rx.set(0); ry.set(0); };
+
+  return (
+    <motion.div variants={fadeUp} ref={ref} onMouseMove={onMove} onMouseLeave={onLeave}
+      whileHover={{ y: -8, borderColor: "var(--gold)" }}
+      style={{ rotateX: srx, rotateY: sry, transformPerspective: 800, border: "1px solid rgba(255,255,255,.08)" }}
+      className="p-7 rounded-md text-left" >
+      <div className="mono text-xs tracking-[0.15em]" style={{ color: "var(--bronze)" }}>{num}</div>
+      <div className="my-3" style={{ color: "var(--gold)" }}><Icon size={26} /></div>
+      <h3 className="text-lg mb-1">{title}</h3>
+      <p className="text-sm leading-6" style={{ color: "var(--paper-dim)" }}>{desc}</p>
+    </motion.div>
+  );
+}
+
+/* ================= IMPACT SECTION ================= */
+function Impact() {
+  const items = [
+    { num: "01", Icon: ClipboardList, title: "Planificación", desc: "Organizar recursos y establecer objetivos para aumentar la producción." },
+    { num: "02", Icon: GitBranch, title: "Organización", desc: "Dividir las tareas y estructurar el trabajo dentro de las fábricas." },
+    { num: "03", Icon: Users, title: "Dirección", desc: "Coordinar y supervisar a los trabajadores para alcanzar las metas." },
+    { num: "04", Icon: BarChart3, title: "Control", desc: "Evaluar los procesos, medir resultados y mejorar la eficiencia." },
+  ];
+  return (
+    <section id="impacto" className="py-24 md:py-32 px-6 md:px-12" style={{ background: "linear-gradient(180deg, var(--void), #0c0f14 50%, var(--void))" }}>
+      <Reveal className="max-w-2xl mx-auto text-center mb-14">
+        <span className="mono inline-flex items-center gap-2 text-xs tracking-[0.3em] px-4 py-1.5 rounded-full mb-5" style={{ color: "var(--gold)", border: "1px solid rgba(216,164,76,.4)" }}>
+          <Briefcase size={14} /> LEGADO
+        </span>
+        <h2 className="text-[clamp(2rem,5vw,3.6rem)] my-1">Impacto en la<br />Administración</h2>
+        <p className="mt-4 leading-8" style={{ color: "var(--paper-dim)" }}>
+          La Revolución Industrial impulsó la necesidad de organizar mejor el trabajo, aumentar la productividad y coordinar grandes cantidades de trabajadores y recursos. Estos cambios contribuyeron al desarrollo de los principios de la administración moderna.
+        </p>
+      </Reveal>
+
+      <motion.div initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} variants={stagger(0.12)}
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 max-w-5xl mx-auto">
+        {items.map((it, i) => <TiltCard key={i} {...it} />)}
+      </motion.div>
+    </section>
+  );
+}
+
+/* ================= CONCLUSION ================= */
+function Conclusion() {
+  return (
+    <section id="conclusion" className="py-24 md:py-32 px-6 text-center">
+      <Reveal>
+        <span className="mono inline-block tracking-[0.5em] text-xs mb-4" style={{ color: "var(--copper)" }}>CONCLUSIÓN</span>
+        <h2 className="text-[clamp(2rem,5vw,3.6rem)] mb-4">Un legado que<br />sigue en marcha</h2>
+      </Reveal>
+      <Reveal className="max-w-2xl mx-auto">
+        <p className="leading-8" style={{ color: "var(--paper-dim)" }}>
+          La Revolución Industrial transformó la economía, la sociedad y la forma de producir. Sus innovaciones sentaron las bases de la industria moderna y generaron la necesidad de aplicar métodos de planificación, organización, dirección y control.
+        </p>
+        <div className="relative h-16 my-8">
+          <motion.div initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 1.1, ease: [0.16, 0.8, 0.3, 1] }}
+            className="absolute left-0 top-1/2 w-1/2 h-[2px]" style={{ transformOrigin: "right", background: "var(--ember)", boxShadow: "0 0 12px var(--ember)" }} />
+          <motion.div initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 1.1, delay: 0.15, ease: [0.16, 0.8, 0.3, 1] }}
+            className="absolute right-0 top-1/2 w-1/2 h-[2px]" style={{ transformOrigin: "left", background: "var(--electric)", boxShadow: "0 0 12px var(--electric)" }} />
+          <motion.div initial={{ scale: 0 }} whileInView={{ scale: 1 }} viewport={{ once: true }} transition={{ delay: 1.3, type: "spring", stiffness: 200 }}
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[14px] h-[14px] rounded-full"
+            style={{ background: "var(--gold)" }}>
+            <motion.div className="absolute inset-0 rounded-full" animate={{ boxShadow: ["0 0 20px var(--gold)", "0 0 45px var(--gold)", "0 0 20px var(--gold)"] }}
+              transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }} />
+          </motion.div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ================= FOOTER ================= */
+function Footer() {
+  return (
+    <footer className="relative overflow-hidden py-14 px-6" style={{ background: "#07090c", borderTop: "1px solid rgba(184,115,58,.2)" }}>
+      <Gear className="absolute opacity-10 gear-slow" size={70} fill="#8c6239" style={{ top: -10, left: "5%" }} />
+      <Gear className="absolute opacity-10 gear-slow-rev" size={50} fill="#8c6239" style={{ bottom: -10, right: "8%" }} />
+      <div className="relative z-10 max-w-2xl mx-auto text-center">
+        <div className="text-xs tracking-[0.2em] mb-2" style={{ color: "var(--paper-dim)" }}>TRABAJO UNIVERSITARIO — PRINCIPIOS DE LA ADMINISTRACIÓN</div>
+        <div style={{ color: "var(--gold)", fontFamily: "'Oswald',sans-serif", letterSpacing: "0.05em" }}>Desarrollado por Brandon Lacayo</div>
+        <div className="mono text-xs mt-4" style={{ color: "#5a5e66" }}>© 2026 — Todos los derechos reservados por Brandon Lacayo</div>
+      </div>
+      <div className="absolute bottom-0 left-0 right-0 h-px overflow-hidden" style={{ background: "linear-gradient(90deg,transparent,var(--copper),transparent)" }}>
+        <motion.div className="absolute top-0 h-full w-[30%]" style={{ background: "linear-gradient(90deg,transparent,var(--ember),transparent)" }}
+          animate={{ left: ["-30%", "100%"] }} transition={{ duration: 4, repeat: Infinity, ease: "linear" }} />
+      </div>
+    </footer>
+  );
+}
+
+/* ================= APP ================= */
+function App() {
+  const [loading, setLoading] = useState(true);
+  const [active, setActive] = useState("hero");
+  const [modalEvent, setModalEvent] = useState(null);
+  const [origin, setOrigin] = useState({ x: 0, y: 0 });
+
+  const openModal = (ev, org) => { setOrigin(org); setModalEvent(ev); };
+  const closeModal = () => setModalEvent(null);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") closeModal(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const ids = ["hero", "era1", "era2", "impacto", "conclusion"];
+    const els = ids.map((id) => document.getElementById(id)).filter(Boolean);
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
+    }, { threshold: 0.4 });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [loading]);
+
+  const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  const accent1 = "#ff7a29";
+  const accent2 = "#4fd1e0";
+  const activeAccent = ["era2", "impacto", "conclusion"].includes(active) ? accent2 : accent1;
+
+  return (
+    <>
+      <Loader onDone={() => setLoading(false)} />
+      {!loading && (
+        <>
+          <CursorGlow accent={activeAccent} />
+          <EraDots active={active} onJump={jump} accent={activeAccent} />
+          <Hero onExplore={() => jump("era1")} accent={accent1} />
+          <EraSection id="era1" tag="ETAPA 01 · VAPOR Y CARBÓN" TagIcon={Flame}
+            title={<>Primera Revolución<br />Industrial</>} range="1764 – 1830"
+            desc="Surgió principalmente en Inglaterra y se caracterizó por la mecanización de la producción, el crecimiento de las fábricas y el uso del vapor como fuente de energía."
+            events={EVENTS} accent={accent1} onOpen={openModal}
+            changes={["Mecanización de la producción", "Crecimiento de las fábricas", "Uso de la energía de vapor", "Desarrollo de la industria textil", "Expansión del ferrocarril", "Aumento de la urbanización"]} />
+          <Seam />
+          <EraSection id="era2" tag="ETAPA 02 · ELECTRICIDAD Y ACERO" TagIcon={Zap}
+            title={<>Segunda Revolución<br />Industrial</>} range="1850 – 1914"
+            desc="Se caracterizó por el uso de nuevas fuentes de energía, la producción a gran escala y el desarrollo de importantes avances en la industria, el transporte y las comunicaciones."
+            events={EVENTS2} accent={accent2} onOpen={openModal}
+            changes={["Uso de la electricidad y el petróleo", "Producción masiva", "Desarrollo del acero", "Aparición del automóvil", "Avances en las comunicaciones", "Crecimiento de grandes empresas"]} />
+          <Impact />
+          <Conclusion />
+          <Footer />
+          <Modal event={modalEvent} origin={origin} onClose={closeModal} />
+        </>
+      )}
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
